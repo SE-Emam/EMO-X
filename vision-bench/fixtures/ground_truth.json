@@ -118,6 +118,22 @@
   ],
   "note": "ground truth stored in logical order; image rendered with engine=raqm"
  },
+ "arabic_card_2.png": {
+  "lines": [
+   "إعدادات الحساب",
+   "حفظ التغييرات الآن",
+   "زر الحفظ أزرق"
+  ],
+  "keywords": [
+   "إعدادات",
+   "الحساب",
+   "حفظ",
+   "التغييرات",
+   "زر",
+   "أزرق"
+  ],
+  "note": "ground truth stored in logical order; image rendered with engine=fallback"
+ },
  "grid_count.png": {
   "blue_circles": 7,
   "red_squares": 4,

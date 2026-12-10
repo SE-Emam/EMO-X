@@ -90,9 +90,7 @@ SUITE_MODALITIES = {
 #: substring check here would swallow unrelated internal TypeErrors whose
 #: chained/nested text happens to contain the phrase, masking harness bugs
 #: as silent skips — hence fullmatch, never `in`.
-_UNSUPPORTED_VARIANT_RE = re.compile(
-    r"^variant '[^']*' not supported for family '[^']*'$"
-)
+_UNSUPPORTED_VARIANT_RE = re.compile(r"^variant '[^']*' not supported for family '[^']*'$")
 DEFAULT_SUITE_MODALITY = "text"
 
 #: Full capability profile (SPEC 42 --suite profile).

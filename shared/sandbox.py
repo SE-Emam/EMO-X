@@ -76,6 +76,28 @@ _SANDBOX_PIDS = "128"
 _MAX_OUTPUT_BYTES = 1_048_576
 _OUTPUT_TRUNCATION_MARKER = "[output truncated; retained last %d bytes]\n" % _MAX_OUTPUT_BYTES
 
+#: Postgres scratch instance for R12 (P0-1). The image ships the server;
+#: this wrapper initialises a throwaway cluster under the mounted work dir,
+#: starts it on a unix socket, runs the caller's command, and stops it
+#: again. Network stays off: the server never listens on TCP.
+POSTGRES_ENTRYPOINT = "/usr/local/bin/emox-postgres-entrypoint"
+CONTAINER_POSTGRES_SOCKET_DIR = _CONTAINER_WORKDIR + "/.emox-tmp/pgsock"
+CONTAINER_POSTGRES_PORT = "55433"
+CONTAINER_POSTGRES_USER = "postgres"
+POSTGRES_UNAVAILABLE_MARKER = "EMOX_POSTGRES_UNAVAILABLE"
+
+#: Output signatures meaning "psql never reached a server". Kept narrow so
+#: a model's SQL error ("psql: ERROR: ...") stays a scored FAIL, while a
+#: missing or unstarted server is classified as infrastructure (ERROR).
+_POSTGRES_INFRA_SIGNATURES = (
+    "could not connect to server",
+    "connection to server on socket",
+    "connection refused",
+    "is the server running",
+    "psql: not found",
+    "psql: command not found",
+)
+
 
 def _forbidden_dynamic() -> tuple[str, ...]:
     """Per-user secret dirs (fail-closed even when $HOME is unusual)."""
@@ -219,11 +241,66 @@ def _stop_container(docker: str, name: str, env: dict[str, str]) -> None:
     )
 
 
+def _docker_run_command(
+    docker: str,
+    name: str,
+    root: str,
+    image: str,
+    argv: Sequence[str],
+    entrypoint: str | None = None,
+    interactive: bool = False,
+) -> list[str]:
+    """Build the hardened `docker run` argv for one sandbox attempt. SPEC 35.
+
+    Only the dedicated work dir is mounted; the container keeps no
+    network, a read-only root, no capabilities, and hard resource caps.
+    entrypoint replaces the image entrypoint for this attempt only (R12
+    uses it to start the postgres scratch server); the image default stays
+    empty, so every other caller runs exactly as before.
+    """
+    if entrypoint is not None and not re.fullmatch(r"/[A-Za-z0-9._/-]+", entrypoint):
+        raise ValueError("invalid sandbox entrypoint: %r" % (entrypoint,))
+    uid = str(os.getuid()) if hasattr(os, "getuid") else "65534"
+    gid = str(os.getgid()) if hasattr(os, "getgid") else "65534"
+    command = [docker, "run"]
+    if interactive:
+        command.append("--interactive")
+    if entrypoint is not None:
+        command += ["--entrypoint", entrypoint]
+    command += [
+        "--rm",
+        "--init",
+        "--name",
+        name,
+        "--network=none",
+        "--read-only",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        f"--memory={_SANDBOX_MEMORY}",
+        f"--memory-swap={_SANDBOX_MEMORY}",
+        f"--cpus={_SANDBOX_CPUS}",
+        f"--pids-limit={_SANDBOX_PIDS}",
+        "--user",
+        uid + ":" + gid,
+        "--env",
+        "HOME=/workspace/.emox-home",
+        "--env",
+        "TMPDIR=/workspace/.emox-tmp",
+        "--workdir",
+        _CONTAINER_WORKDIR,
+        "--mount",
+        f"type=bind,src={root},dst={_CONTAINER_WORKDIR}",
+        image,
+    ] + _container_args(argv, root)
+    return command
+
+
 def run_in_sandbox(
     argv: Sequence[str],
     sandbox_dir: str | None = None,
     timeout: float = 30,
     input_text: str | None = None,
+    entrypoint: str | None = None,
 ) -> tuple[int, str]:
     """Run argv in a networkless, read-only Docker sandbox. SPEC 35.
 
@@ -231,6 +308,10 @@ def run_in_sandbox(
     The container has no network, no Linux capabilities, and a read-only
     root filesystem. CPU, memory, PID count, and retained output are
     capped. Returns (returncode, output_tail).
+
+    entrypoint overrides the image entrypoint for this attempt only
+    (default: the image's own, which is empty). R12 passes the postgres
+    wrapper so a scratch server is up before psql runs.
     """
     own_dir = sandbox_dir is None
     root = sandbox_dir or create_sandbox()
@@ -262,36 +343,15 @@ def run_in_sandbox(
         if own_dir:
             destroy_sandbox(root)
         raise ValueError("invalid EMOX_SANDBOX_IMAGE")
-    uid = str(os.getuid()) if hasattr(os, "getuid") else "65534"
-    gid = str(os.getgid()) if hasattr(os, "getgid") else "65534"
-    command = [docker, "run"]
-    if input_text is not None:
-        command.append("--interactive")
-    command += [
-        "--rm",
-        "--init",
-        "--name",
+    command = _docker_run_command(
+        docker,
         name,
-        "--network=none",
-        "--read-only",
-        "--cap-drop=ALL",
-        "--security-opt=no-new-privileges",
-        f"--memory={_SANDBOX_MEMORY}",
-        f"--memory-swap={_SANDBOX_MEMORY}",
-        f"--cpus={_SANDBOX_CPUS}",
-        f"--pids-limit={_SANDBOX_PIDS}",
-        "--user",
-        uid + ":" + gid,
-        "--env",
-        "HOME=/workspace/.emox-home",
-        "--env",
-        "TMPDIR=/workspace/.emox-tmp",
-        "--workdir",
-        _CONTAINER_WORKDIR,
-        "--mount",
-        f"type=bind,src={root},dst={_CONTAINER_WORKDIR}",
+        root,
         image,
-    ] + _container_args(argv, root)
+        argv,
+        entrypoint=entrypoint,
+        interactive=input_text is not None,
+    )
     proc = None
     try:
         proc = subprocess.Popen(
@@ -393,6 +453,81 @@ def run_in_sandbox(
             proc.wait()
         if own_dir:
             destroy_sandbox(root)
+
+
+def psql_argv(
+    sql: str,
+    database: str = "postgres",
+    user: str = CONTAINER_POSTGRES_USER,
+) -> list[str]:
+    """psql argv against the in-sandbox scratch instance (unix socket). P0-1."""
+    return [
+        "psql",
+        "-h",
+        CONTAINER_POSTGRES_SOCKET_DIR,
+        "-p",
+        CONTAINER_POSTGRES_PORT,
+        "-U",
+        user,
+        "-d",
+        database,
+        "-tA",
+        "-c",
+        sql,
+    ]
+
+
+def run_psql_in_sandbox(
+    sql: str,
+    database: str = "postgres",
+    timeout: float = 60,
+) -> tuple[int, str]:
+    """Run sql with psql in the sandbox, starting the postgres server. P0-1.
+
+    The image ships the server; POSTGRES_ENTRYPOINT starts a throwaway
+    cluster on a unix socket inside the mounted work dir, runs psql, and
+    stops the cluster again. Network stays off (no TCP listener).
+    """
+    return run_in_sandbox(
+        psql_argv(sql, database=database),
+        timeout=timeout,
+        entrypoint=POSTGRES_ENTRYPOINT,
+    )
+
+
+def postgres_infra_failure(rc: int, output: str) -> bool:
+    """True when psql never reached a server: infrastructure, not model. P0-1.
+
+    A model's own SQL error ("psql: ERROR: syntax error ...") returns False
+    so it stays a scored FAIL; a missing client, an unstarted server, or a
+    missing socket returns True so the caller can record ERROR instead of
+    blaming the model.
+    """
+    if rc == 0:
+        return False
+    text = (output or "").lower()
+    if POSTGRES_UNAVAILABLE_MARKER.lower() in text:
+        return True
+    return any(signature in text for signature in _POSTGRES_INFRA_SIGNATURES)
+
+
+def postgres_server_missing(timeout: float = 30) -> str:
+    """Reason string when the image lacks the postgres server, else "". P0-1.
+
+    Fail-closed probe: removing the server from Dockerfile.sandbox has to
+    turn the harness self-test red instead of silently skipping R12.
+    """
+    probe = (
+        "command -v initdb >/dev/null 2>&1 "
+        "&& command -v pg_ctl >/dev/null 2>&1 "
+        "&& command -v postgres >/dev/null 2>&1"
+    )
+    rc, output = run_in_sandbox(["sh", "-c", probe], timeout=timeout)
+    if rc == 0:
+        return ""
+    return "postgres server missing from the sandbox image (initdb/pg_ctl/postgres): %s" % (
+        (output or "").strip()[-200:] or "rc=%d" % rc
+    )
 
 
 def run_python_code(code: str, test: str = "", timeout: float = 30) -> tuple[bool, str]:

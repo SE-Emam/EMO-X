@@ -1348,7 +1348,11 @@ def main(argv=None):
             log.info("checks SKIP below. Demo only — not benchmark eligibility.")
         for name, passed, detail in rows:
             log.info("  %-16s %s  %s" % (name, "PASS" if passed else "FAIL", detail))
-        tail = "PASS (DEGRADED — no Docker; demo only)" if (ok and degraded) else ("PASS" if ok else "FAIL")
+        tail = (
+            "PASS (DEGRADED — no Docker; demo only)"
+            if (ok and degraded)
+            else ("PASS" if ok else "FAIL")
+        )
         log.info("RESULT: %s" % tail)
         return 0 if ok else 1
 

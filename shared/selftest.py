@@ -7,8 +7,10 @@ Owns: the 14-check fail-closed harness verification behind
 
 Row contract (binding, mirrors runner.run_self_test):
   rows are (name, bool, detail) tuples; detail is a short string.
-  Missing optional binaries (node/rustc/tsc/psql/patch) produce
-  (name, True, "SKIP: <reason>") -- SKIP is not FAIL.
+  Missing optional binaries (node/rustc/tsc/patch) produce
+  (name, True, "SKIP: <reason>") -- SKIP is not FAIL. PostgreSQL is not
+  optional (P0-1): the sandbox image ships the server, so a missing
+  server or client FAILs the self-test instead of skipping it.
   Overall ok is True iff zero FAILs.
   Demo mode (allow_no_docker=True, --demo): Docker absence degrades
   sandbox-backed checks to SKIP rows instead of FAIL, so the free
@@ -153,16 +155,23 @@ def _check_sqlite():
 
 
 def _check_postgres_connection():
-    """psql scratch instance answers SELECT 1. SPEC 35.
+    """Postgres server + client answer SELECT 1 inside the sandbox. SPEC 35.
 
-    Missing binary => SKIP. Binary present but no reachable scratch
-    instance => SKIP too: connectivity to the external scratch DB (see
-    code-bench-25/SKILL.md) is environmental, not a harness defect, so it
-    must not fail-close the whole self-test.
+    Fail-closed (P0-1): the sandbox image ships the PostgreSQL server and
+    the postgres entrypoint starts a scratch instance per attempt, so a
+    missing server, a missing client, or an unreachable socket is a
+    harness defect and FAILs. It is never SKIP: the old SKIP is exactly
+    what hid an unpassable R12 family. Docker absence still degrades to
+    SKIP in --demo mode, which run_all_checks() handles.
     """
-    rows, rc, err = bench_lib.psql_query("SELECT 1;", "SELECT 1;", timeout=15)
-    if rows is None or rc != 0:
-        raise _SkipCheck("postgres instance unavailable: %s" % (err or "connection failed"))
+    missing = sandbox.postgres_server_missing()
+    if missing:
+        raise AssertionError(missing)
+    rows, rc, err = bench_lib.psql_query("SELECT 1;", "SELECT 1;", timeout=60)
+    if rows is None or rc != 0 or "1" not in rows:
+        raise AssertionError(
+            "postgres scratch instance unusable in sandbox: %s" % (err or "rc=%d" % rc)
+        )
     return "ok"
 
 

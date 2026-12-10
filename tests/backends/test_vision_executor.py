@@ -120,6 +120,30 @@ class VisionOracleTests(unittest.TestCase):
         )
         self.assertEqual(rec["primary_status"], "PASS")
 
+    def test_arabic_card_2_oracle(self):
+        fixtures_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+            "vision-bench",
+            "fixtures",
+        )
+        self.assertTrue(os.path.isfile(os.path.join(fixtures_dir, "arabic_card_2.png")))
+        with open(os.path.join(fixtures_dir, "ground_truth.json"), "r", encoding="utf-8") as f:
+            gt = json.load(f)
+        entry = gt["arabic_card_2.png"]
+        keywords = entry["keywords"]
+        self.assertEqual(len(keywords), 6)
+
+        import scoring
+
+        norm_reply = scoring.normalize_arabic("إعدادات الحساب حفظ التغييرات الآن زر الحفظ أزرق")
+        self.assertTrue(all(scoring.normalize_arabic(kw) in norm_reply for kw in keywords))
+
+        norm_variant = scoring.normalize_arabic("اعدادات الحساب حفظ التغييرات الان زر الحفظ ازرق")
+        self.assertTrue(all(scoring.normalize_arabic(kw) in norm_variant for kw in keywords))
+
+        norm_partial = scoring.normalize_arabic("إعدادات الحساب")
+        self.assertFalse(all(scoring.normalize_arabic(kw) in norm_partial for kw in keywords))
+
     def test_conjunctive_count_pass(self):
         chat = _vision_chat_factory("There are 4 red squares.")
         rec, _ = EXEC.run_family(

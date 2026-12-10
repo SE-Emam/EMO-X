@@ -370,8 +370,15 @@ ARABIC_LINES = [
 ]
 ARABIC_KEYWORDS = ["تسجيل", "الدخول", "مرحبا", "المتجر", "زر", "أحمر"]
 
+ARABIC_LINES_2 = [
+    "إعدادات الحساب",
+    "حفظ التغييرات الآن",
+    "زر الحفظ أزرق",
+]
+ARABIC_KEYWORDS_2 = ["إعدادات", "الحساب", "حفظ", "التغييرات", "زر", "أزرق"]
 
-def make_arabic_card(font_path, use_raqm):
+
+def _render_arabic_card(font_path, use_raqm, lines, keywords):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     d.rectangle((150, 100, 650, 500), fill="#FAFAFA", outline="#888888", width=2)
@@ -393,17 +400,25 @@ def make_arabic_card(font_path, use_raqm):
         s = line if use_raqm or not font_path else shape_fallback(line)
         d.text((400, y), s, font=font, fill="black", anchor="mm")
 
-    render(ARABIC_LINES[0], 190, f1)
-    render(ARABIC_LINES[1], 300, f2)
-    render(ARABIC_LINES[2], 390, f3)
+    render(lines[0], 190, f1)
+    render(lines[1], 300, f2)
+    render(lines[2], 390, f3)
 
     gt = {
-        "lines": ARABIC_LINES,
-        "keywords": ARABIC_KEYWORDS,
+        "lines": lines,
+        "keywords": keywords,
         "note": "ground truth stored in logical order; "
                 "image rendered with engine=%s" % ("raqm" if use_raqm else "fallback"),
     }
     return img, gt
+
+
+def make_arabic_card(font_path, use_raqm):
+    return _render_arabic_card(font_path, use_raqm, ARABIC_LINES, ARABIC_KEYWORDS)
+
+
+def make_arabic_card_2(font_path, use_raqm):
+    return _render_arabic_card(font_path, use_raqm, ARABIC_LINES_2, ARABIC_KEYWORDS_2)
 
 
 def make_grid():
@@ -784,6 +799,7 @@ def main(argv=None):
     makers = [("ui_login.png", lambda: make_login(latin_font_path)),
               ("ui_toolbar.png", lambda: make_toolbar(latin_font_path)),
               ("arabic_card.png", lambda: make_arabic_card(arabic_font_path, raqm and not degraded)),
+              ("arabic_card_2.png", lambda: make_arabic_card_2(arabic_font_path, raqm and not degraded)),
               ("grid_count.png", make_grid)]
     import hashlib
     fixture_sha256 = {}

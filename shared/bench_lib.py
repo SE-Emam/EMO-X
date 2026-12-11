@@ -372,32 +372,25 @@ def sqlite_query(query, schema, rows, timeout=30):
         con.close()
 
 
-def psql_query(query, setup_sql, host="/tmp", port="55433", db="postgres", timeout=60):
-    """Run query via local psql test instance. Returns (rows, returncode, err).
+def psql_query(query, setup_sql, host=None, port=None, db="postgres", timeout=60):
+    """Run query via the sandbox's scratch postgres instance. Returns (rows, returncode, err).
 
-    Requires the scratch postgres on host:port (see code-bench-25/SKILL.md).
-    Missing binary/instance -> (None, -1, message); caller marks test error,
-    never a silent pass.
+    P0-1: the sandbox image ships the PostgreSQL server and
+    sandbox.run_psql_in_sandbox starts a scratch instance per attempt on a
+    unix socket inside the mounted work dir (network stays off), so no
+    host database is involved. host/port may only name that socket.
+    Missing binary/instance -> (None, -1, message); caller marks test
+    error, never a silent pass.
     """
-    if host != "/tmp":
-        raise ValueError("PostgreSQL checks are limited to the local socket")
-    rc, output = sandbox.run_in_sandbox(
-        [
-            "psql",
-            "-h",
-            host,
-            "-p",
-            str(port),
-            "-d",
-            db,
-            "-tA",
-            "-c",
-            setup_sql + " " + query,
-        ],
-        timeout=timeout,
-    )
+    if host is not None and host != sandbox.CONTAINER_POSTGRES_SOCKET_DIR:
+        raise ValueError("PostgreSQL checks are limited to the sandbox unix socket")
+    if port is not None and str(port) != sandbox.CONTAINER_POSTGRES_PORT:
+        raise ValueError("PostgreSQL checks are limited to the sandbox socket port")
+    rc, output = sandbox.run_psql_in_sandbox(setup_sql + " " + query, database=db, timeout=timeout)
     rows = [line for line in output.splitlines() if line.strip() and not line.startswith("psql:")]
     err = "\n".join(line for line in output.splitlines() if line.startswith("psql:"))[-200:]
+    if sandbox.postgres_infra_failure(rc, output):
+        return None, -1, (err or output.strip()[-200:] or "postgres instance unavailable")
     return rows, rc, err
 
 

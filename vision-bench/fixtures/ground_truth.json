@@ -308,6 +308,22 @@
   "note": "row_count excludes header; target_amount is AMOUNT for item C",
   "seed": 25612
  },
+ "arabic_library_card.png": {
+  "lines": [
+   "إشعار المكتبة",
+   "الكتاب على الرف",
+   "موعد التسليم غدا"
+  ],
+  "keywords": [
+   "إشعار",
+   "المكتبة",
+   "الكتاب",
+   "الرف",
+   "موعد",
+   "التسليم"
+  ],
+  "note": "ground truth stored in logical order; image rendered with engine=fallback"
+ },
  "fixture_sha256": {
   "ui_login.png": "1e929672fe1e97c833269c269f451d8296c9c5fa3669197b9fdc28c8ecab14d4",
   "ui_toolbar.png": "54496da243f0920ded1d25963f1802ca66089aab4b1209eb04f7d05637f383f1",
@@ -321,7 +337,8 @@
   "chart.png": "1f50431c5f890c79c8daffa0c3963baed3eb3cc50b69e1579c10b488bde23292",
   "ui_login_noisy.png": "b5e9ba4d5b86271e969f496201ae3c2ab0d99e568e405131c7b74bd5ef9786c1",
   "grid_dense.png": "99c633ca3a8916225a45423f0ec9c0ba4ce46286ba559686edd8d99d62a9f5a7",
-  "table_orders.png": "677fd8257769ae145b714209998750a039f3443f4c0cf20ff245389a5b56462e"
+  "table_orders.png": "677fd8257769ae145b714209998750a039f3443f4c0cf20ff245389a5b56462e",
+  "arabic_library_card.png": "0d0e33fdf8c3c033589a584a37e1bfb15c828de6d5b798dced11c6438b4f9318"
  },
  "latin_font_used": "DejaVuSans.ttf"
 }

@@ -1,9 +1,11 @@
 """vision-bench fixtures generator (PROMPT_PACK vision-v1).
 
-Generates 4 synthetic test images + ground_truth.json with ZERO downloads:
+Generates synthetic test images + ground_truth.json with ZERO downloads.
+The base fixtures and the additional V3 oracle fixture include:
   ui_login.png    - fake login window (grounding + button counting)
   ui_toolbar.png  - fake toolbar (grounding + button counting)
   arabic_card.png - Arabic text card (Arabic-from-image reading)
+  arabic_library_card.png - second Arabic card (V3 fixture-level oracle tests)
   grid_count.png  - colored shapes grid (element counting)
 
 Only dependency is PIL (Pillow). Guarded import: the benchmark runners
@@ -369,9 +371,15 @@ ARABIC_LINES = [
     "زر الدخول أحمر",
 ]
 ARABIC_KEYWORDS = ["تسجيل", "الدخول", "مرحبا", "المتجر", "زر", "أحمر"]
+ARABIC_LIBRARY_LINES = [
+    "إشعار المكتبة",
+    "الكتاب على الرف",
+    "موعد التسليم غدا",
+]
+ARABIC_LIBRARY_KEYWORDS = ["إشعار", "المكتبة", "الكتاب", "الرف", "موعد", "التسليم"]
 
 
-def make_arabic_card(font_path, use_raqm):
+def make_arabic_card(font_path, use_raqm, *, lines=ARABIC_LINES, keywords=ARABIC_KEYWORDS):
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
     d.rectangle((150, 100, 650, 500), fill="#FAFAFA", outline="#888888", width=2)
@@ -393,13 +401,13 @@ def make_arabic_card(font_path, use_raqm):
         s = line if use_raqm or not font_path else shape_fallback(line)
         d.text((400, y), s, font=font, fill="black", anchor="mm")
 
-    render(ARABIC_LINES[0], 190, f1)
-    render(ARABIC_LINES[1], 300, f2)
-    render(ARABIC_LINES[2], 390, f3)
+    render(lines[0], 190, f1)
+    render(lines[1], 300, f2)
+    render(lines[2], 390, f3)
 
     gt = {
-        "lines": ARABIC_LINES,
-        "keywords": ARABIC_KEYWORDS,
+        "lines": lines,
+        "keywords": keywords,
         "note": "ground truth stored in logical order; "
                 "image rendered with engine=%s" % ("raqm" if use_raqm else "fallback"),
     }
@@ -769,7 +777,8 @@ def main(argv=None):
     if degraded:
         print("WARNING: no Arabic-capable system font found; "
               "Arabic card will render with the PIL default font (tofu). "
-              "V3 verdicts from this fixture are non-admissible.", file=sys.stderr)
+              "V3 verdicts from this fixture are non-admissible. "
+              "Skipping arabic_library_card.png.", file=sys.stderr)
     else:
         print("Arabic font: %s (raqm=%s)" % (arabic_font_path, raqm))
     print("Latin UI font: %s" % latin_font_path)
@@ -785,6 +794,10 @@ def main(argv=None):
               ("ui_toolbar.png", lambda: make_toolbar(latin_font_path)),
               ("arabic_card.png", lambda: make_arabic_card(arabic_font_path, raqm and not degraded)),
               ("grid_count.png", make_grid)]
+    if not degraded:
+        makers.append(("arabic_library_card.png", lambda: make_arabic_card(
+            arabic_font_path, raqm, lines=ARABIC_LIBRARY_LINES, keywords=ARABIC_LIBRARY_KEYWORDS,
+        )))
     import hashlib
     fixture_sha256 = {}
     for fname, fn in makers:
@@ -862,7 +875,7 @@ def main(argv=None):
 
     gt_all["fixture_sha256"] = fixture_sha256
 
-    with open(os.path.join(args.out, "ground_truth.json"), "w") as f:
+    with open(os.path.join(args.out, "ground_truth.json"), "w", encoding="utf-8") as f:
         json.dump(gt_all, f, ensure_ascii=False, indent=1)
     print("wrote ground_truth.json")
     return 0

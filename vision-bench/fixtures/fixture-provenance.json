@@ -27,10 +27,43 @@
     "ui_login.png": "1e929672fe1e97c833269c269f451d8296c9c5fa3669197b9fdc28c8ecab14d4",
     "ui_login_noisy.png": "b5e9ba4d5b86271e969f496201ae3c2ab0d99e568e405131c7b74bd5ef9786c1",
     "ui_toolbar.png": "54496da243f0920ded1d25963f1802ca66089aab4b1209eb04f7d05637f383f1",
-    "ui_toolbar_perturbed.png": "fff3193bbbc7a5b5c27e90daebd75044df3c670c091e808edb9fa90af3007937"
+    "ui_toolbar_perturbed.png": "fff3193bbbc7a5b5c27e90daebd75044df3c670c091e808edb9fa90af3007937",
+    "arabic_library_card.png": "0d0e33fdf8c3c033589a584a37e1bfb15c828de6d5b798dced11c6438b4f9318"
   },
   "ground_truth_geometry_and_semantics": "UNCHANGED; checked against prior GT before packaging",
   "historical_results_and_sealed_bundles": "NOT MODIFIED",
   "human_pixel_review": "PENDING; issue #47; no AI-assisted pass claimed",
-  "live_model_trials": "NOT RUN; not authorized by this workflow"
+  "live_model_trials": "NOT RUN; not authorized by this workflow",
+  "prompt_pack_fingerprint": {
+    "prompt_pack": "vision-v1",
+    "mechanism": "suites/vision/executor.py:prompt_pack_sha256()",
+    "checkout_line_endings": "LF",
+    "previous_sha256": "c64c55e7bda96c797f561c395dce656ef56c9dcb37cbb58568221e2b6112a7b1",
+    "sha256": "662fdfbb44302b24b676311a4891d7b3632247d59904397750829ec3f63a57d2",
+    "ground_truth_sha256": "bf5179f7290786e26804fcb78984a75cfd72282782825c9f3f5602e24039a3eb",
+    "scope": "The new card is fixture-level V3 test coverage. The frozen prompts, scored fixtures, oracles, and task manifests retain their versions under SPEC 45.",
+    "comparison": "SPEC B58 requires matching fingerprints for direct comparison. Historical results retain their recorded fingerprints.",
+    "official_baseline": "PENDING fresh live Vision trials and a sealed reproducibility bundle meeting SPEC B59."
+  },
+  "fixture_additions": {
+    "arabic_library_card.png": {
+      "change_id": "issue-2-second-arabic-fixture",
+      "family": "V3 arabic_read",
+      "scope": "Fixture-level oracle tests",
+      "generated_at_utc": "2026-12-10T14:34:41.309102+00:00",
+      "source_commit": "bd195ab24c25f8308fa6db9e771f1c3f6a5d5054",
+      "generator": "vision-bench/fixtures/make_fixtures.py",
+      "generation_run": "Local working tree",
+      "python_version": "3.12.14",
+      "pillow_version": "13.0.0",
+      "font_used": "arial.ttf",
+      "font_sha256": "edfbd22a3d088fc2f5d7c79b8c9c732df6dc878a60f0a80be0f92a3c7a634404",
+      "arabic_engine": "fallback-shaper",
+      "reproduction": "From the repository root, run `python vision-bench/fixtures/make_fixtures.py --out <scratch-dir>` with an isolated output directory outside the checkout. Use a Pillow build with RAQM unavailable, and confirm the generator reports `arial.ttf` with `raqm=False`. Verify the selected font against font_sha256 and compare the generated arabic_library_card.png against the recorded SHA-256. Keep all generated files in the scratch directory.",
+      "reproduction_verification": "Byte-for-byte SHA-256 match on Windows with Python 3.12.3 and Pillow 12.1.1 using the recorded font and fallback shaper.",
+      "visual_check": "Rendered Arabic lines and keywords compared with ground truth at native size",
+      "human_pixel_review": "PENDING",
+      "live_model_trials": "NOT RUN"
+    }
+  }
 }

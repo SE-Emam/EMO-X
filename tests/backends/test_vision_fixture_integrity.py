@@ -90,6 +90,7 @@ class VisionFixtureIntegrityTests(unittest.TestCase):
             gt = json.load(handle)
 
         fixture_hashes = gt["fixture_sha256"]
+        self.assertIn("arabic_library_card.png", fixture_hashes)
         tests = VB.build_tests(gt)
         self.assertEqual(len(tests), 12)
 
@@ -140,6 +141,47 @@ class VisionFixtureIntegrityTests(unittest.TestCase):
         self.assertEqual(target_row["amount"], gt["table_orders.png"]["target_amount"])
         self.assertTrue(gt["arabic_card.png"]["keywords"])
         self.assertIn(gt["spatial.png"]["relation"], VB.V8_RELATIONS)
+
+
+class V3ArabicLibraryCardOracleTests(unittest.TestCase):
+    filename = "arabic_library_card.png"
+    lines = ["إشعار المكتبة", "الكتاب على الرف", "موعد التسليم غدا"]
+    keywords = ["إشعار", "المكتبة", "الكتاب", "الرف", "موعد", "التسليم"]
+
+    def setUp(self):
+        with open(_GT_PATH, encoding="utf-8") as handle:
+            self.fixture = json.load(handle)[self.filename]
+        self.assertEqual(self.fixture["lines"], self.lines)
+        self.assertEqual(self.fixture["keywords"], self.keywords)
+
+    def test_correct_transcription_passes_in_either_order(self):
+        for lines in (self.lines, list(reversed(self.lines))):
+            with self.subTest(lines=lines):
+                self.assertEqual(
+                    VB.judge_arabic("\n".join(lines), self.fixture["keywords"]),
+                    {"pass": True, "hits": self.keywords, "missing": []},
+                )
+
+    def test_each_missing_keyword_fails(self):
+        for keyword in self.keywords:
+            with self.subTest(keyword=keyword):
+                reply = "\n".join(self.lines).replace(keyword, "")
+                self.assertEqual(
+                    VB.judge_arabic(reply, self.fixture["keywords"]),
+                    {
+                        "pass": False,
+                        "hits": [word for word in self.keywords if word != keyword],
+                        "missing": [keyword],
+                    },
+                )
+
+    def test_normalized_transcription_passes(self):
+        # Bare alef, final heh, diacritics and tatweel all use the frozen rules.
+        reply = "اشعار المكتبه\nالكِـتاب على الرَّف\nموعد التَّسليم غدا"
+        self.assertEqual(
+            VB.judge_arabic(reply, self.fixture["keywords"]),
+            {"pass": True, "hits": self.keywords, "missing": []},
+        )
 
 
 if __name__ == "__main__":

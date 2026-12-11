@@ -511,18 +511,43 @@ def postgres_infra_failure(rc: int, output: str) -> bool:
     return any(signature in text for signature in _POSTGRES_INFRA_SIGNATURES)
 
 
+#: Directories that may hold the postgres SERVER binaries. Alpine's
+#: postgresql17 package installs initdb/pg_ctl/postgres under a versioned
+#: bindir (/usr/libexec/postgresql17/) and does NOT put them on PATH, so a
+#: bare `command -v` probe reports the server missing on a correct image.
+POSTGRES_SERVER_BINDIRS = (
+    "/usr/libexec/postgresql*",
+    "/usr/lib/postgresql*/bin",
+    "/usr/local/pgsql/bin",
+)
+
+
+def _postgres_probe_script(bindirs=POSTGRES_SERVER_BINDIRS) -> str:
+    """`sh` script that succeeds only when every server binary is present. P0-1.
+
+    Mirrors resolve_bin in shared/sandbox-postgres-entrypoint.sh: the
+    versioned bindirs first, then PATH. bindirs is a parameter so the unit
+    tests can point the same script at a temporary tree instead of the image.
+    """
+    globs = " ".join('%s/"$n"' % d for d in bindirs)
+    return (
+        "for n in initdb pg_ctl postgres; do "
+        "found=; "
+        "for c in %s; do "
+        '[ -x "$c" ] && { found=1; break; }; '
+        "done; "
+        '[ -n "$found" ] || command -v "$n" >/dev/null 2>&1 || exit 1; '
+        "done" % globs
+    )
+
+
 def postgres_server_missing(timeout: float = 30) -> str:
     """Reason string when the image lacks the postgres server, else "". P0-1.
 
     Fail-closed probe: removing the server from Dockerfile.sandbox has to
     turn the harness self-test red instead of silently skipping R12.
     """
-    probe = (
-        "command -v initdb >/dev/null 2>&1 "
-        "&& command -v pg_ctl >/dev/null 2>&1 "
-        "&& command -v postgres >/dev/null 2>&1"
-    )
-    rc, output = run_in_sandbox(["sh", "-c", probe], timeout=timeout)
+    rc, output = run_in_sandbox(["sh", "-c", _postgres_probe_script()], timeout=timeout)
     if rc == 0:
         return ""
     return "postgres server missing from the sandbox image (initdb/pg_ctl/postgres): %s" % (

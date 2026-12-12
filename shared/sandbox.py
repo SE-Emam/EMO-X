@@ -522,7 +522,7 @@ POSTGRES_SERVER_BINDIRS = (
 )
 
 
-def _postgres_probe_script(bindirs=POSTGRES_SERVER_BINDIRS) -> str:
+def _postgres_probe_script(bindirs: Sequence[str] = POSTGRES_SERVER_BINDIRS) -> str:
     """`sh` script that succeeds only when every server binary is present. P0-1.
 
     Mirrors resolve_bin in shared/sandbox-postgres-entrypoint.sh: the

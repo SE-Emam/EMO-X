@@ -287,5 +287,34 @@ class TestDockerIntegration(unittest.TestCase):
         self.assertEqual(attempt["primary_status"], "ERROR", attempt["log"])
 
 
+class EntrypointSettingsTests(unittest.TestCase):
+    """P0-1: the wrapper must configure postgres through postgresql.conf.
+
+    postgres does not strip quotes from a -c value, so
+    `pg_ctl -o "-c listen_addresses=''"` hands the server the two-character
+    hostname "''" and the postmaster refuses to start. The settings belong in
+    postgresql.conf, where the single quotes are real quotes.
+    """
+
+    WRAPPER = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "shared",
+        "sandbox-postgres-entrypoint.sh",
+    )
+
+    def setUp(self):
+        with open(self.WRAPPER, encoding="utf-8") as handle:
+            self.text = handle.read()
+
+    def test_settings_are_not_passed_through_pg_ctl_o(self):
+        self.assertNotIn("listen_addresses='' -c", self.text)
+        self.assertNotIn('-o "-c', self.text)
+
+    def test_settings_are_written_to_postgresql_conf(self):
+        self.assertIn("postgresql.conf", self.text)
+        self.assertIn("listen_addresses = ''", self.text)
+        self.assertIn("unix_socket_directories = '$PGSOCK'", self.text)
+
+
 if __name__ == "__main__":
     unittest.main()

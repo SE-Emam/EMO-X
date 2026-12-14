@@ -58,9 +58,23 @@ if [ ! -f "$PGDATA/PG_VERSION" ]; then
         || fail "initdb failed: $(tail -n 3 "$PGDATA/initdb.log" 2>/dev/null | tr '\n' ' ')"
 fi
 
-"$PGCTL" -D "$PGDATA" -w -t 30 -l "$PGDATA/server.log" \
-    -o "-c listen_addresses='' -c unix_socket_directories=$PGSOCK -c port=$PGPORT -c shared_buffers=16MB -c fsync=off -c full_page_writes=off" \
-    start >/dev/null 2>&1 \
+# Runtime settings go into postgresql.conf, never through `pg_ctl -o`.
+# postgres does not strip quotes from a -c value: the shell strips them, so
+# `-c listen_addresses=''` reaches the server as the two-character hostname
+# "''", name resolution fails and the postmaster refuses to start. In the
+# config file the single quotes are real quotes and the value is the empty
+# string, which is what "listen nowhere" means. The cluster is throwaway, so
+# appending here is safe and keeps the settings with the data they describe.
+cat >>"$PGDATA/postgresql.conf" <<CONF
+listen_addresses = ''
+unix_socket_directories = '$PGSOCK'
+port = $PGPORT
+shared_buffers = 16MB
+fsync = off
+full_page_writes = off
+CONF
+
+"$PGCTL" -D "$PGDATA" -w -t 30 -l "$PGDATA/server.log" start >/dev/null 2>&1 \
     || fail "pg_ctl start failed: $(tail -n 3 "$PGDATA/server.log" 2>/dev/null | tr '\n' ' ')"
 
 "$@"

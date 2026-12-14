@@ -193,7 +193,9 @@ class OnlyFilterWiringTests(unittest.TestCase):
                 ]
             )
             self.assertEqual(rc, 0)
-            rundirs = [d for d in os.listdir(os.path.join(out, "raw")) if d.startswith("RUN-code25")]
+            rundirs = [
+                d for d in os.listdir(os.path.join(out, "raw")) if d.startswith("RUN-code25")
+            ]
             self.assertEqual(len(rundirs), 1)
             fams = set()
             with open(os.path.join(out, "raw", rundirs[0], "events.jsonl")) as f:

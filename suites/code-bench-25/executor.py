@@ -1140,6 +1140,11 @@ def check_family(family, reply):
         finally:
             sandbox.destroy_sandbox(root)
     if family == "R12":
+        # P0-1: the sandbox image ships a PostgreSQL server and the
+        # postgres entrypoint starts a scratch instance per attempt, so
+        # the query is scored on merit. A server that never came up is an
+        # infrastructure ERROR (manifest R12: "missing instance is ERROR
+        # not pass"), never a model FAIL.
         q = extract_code(reply, "sql").strip().rstrip(";")
         setup = (
             "DROP TABLE IF EXISTS products; CREATE TABLE products"
@@ -1147,21 +1152,12 @@ def check_family(family, reply):
             "INSERT INTO products(name,price) VALUES "
             "('Keyboard',50),('Mouse',25),('Monitor',200); "
         )
-        rc, output = sandbox.run_in_sandbox(
-            [
-                "psql",
-                "-h",
-                "/tmp",
-                "-p",
-                "55433",
-                "-d",
-                "postgres",
-                "-tA",
-                "-c",
-                setup + " " + q,
-            ],
-            timeout=60,
-        )
+        rc, output = sandbox.run_psql_in_sandbox(setup + " " + q, timeout=60)
+        if sandbox.postgres_infra_failure(rc, output):
+            raise _MissingTool(
+                "postgres scratch instance unavailable in sandbox: %s"
+                % (output.strip()[-300:] or "rc=%d" % rc)
+            )
         rows = [
             line
             for line in output.strip().splitlines()
@@ -1179,10 +1175,7 @@ def check_family(family, reply):
         # A trailing disavowed number ("..., not 126") must not pass: walk
         # back past numbers directly preceded by a negation marker, so the
         # verdict rests on the last number the reply actually asserts.
-        found = [
-            (m.group(0), m.start())
-            for m in re.finditer(r"(?<![\w.])-?\d+\b", reply or "")
-        ]
+        found = [(m.group(0), m.start()) for m in re.finditer(r"(?<![\w.])-?\d+\b", reply or "")]
         idx = len(found) - 1
         while idx > 0 and re.search(
             r"(?:\bnot\b|n't\b|\bnever\b|\bneither\b|\bnor\b|\bexcept\b|\bwithout\b|≠|!=)$",

@@ -444,7 +444,7 @@ class GoldenBackend:
             return True, marker
         return False, "golden fixture rejected"
 
-    def run_in_sandbox(self, argv, sandbox_dir=None, timeout=30, input_text=None):
+    def run_in_sandbox(self, argv, sandbox_dir=None, timeout=30, input_text=None, entrypoint=None):
         if argv[0] == "node":
             source = argv[2].split("\nif (sumArr", 1)[0]
             return (0, "JS_OK") if source == JS_GOLDEN else (1, "golden fixture rejected")

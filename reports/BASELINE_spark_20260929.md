@@ -1,4 +1,23 @@
-# OFFICIAL BASELINE (partial): muse-spark-1.3, code25 — 2026-09-29
+# HISTORICAL partial run, not an official baseline: muse-spark-1.3, code25 — 2026-09-29
+
+> **Historical record, not an official baseline.** This file is kept for
+> provenance. It is not the official baseline, and nothing in it is
+> comparable to a run on the finished harness:
+>
+> - **Coverage:** it covers the earlier **25-family** Code25 set. The suite
+>   that ships today has 36 families, so the pass rates below do not
+>   describe the current suite.
+> - **Harness:** both legs ran under an older harness hash
+>   (`d920734068b85af5c66c1f3e8e7119dfca297cf7aa8319843f8cb04c7c97184b`,
+>   git `690a1ad`, `PROMPT_PACK_v1`). The harness has changed since, and
+>   results are comparable only on equal PromptHash + HarnessHash +
+>   ManifestHash (`docs/REPRODUCIBILITY.md` rule 3), so these numbers cannot
+>   be compared with a run on the finished harness. The sealed community
+>   bundles are untouched and still verify as sealed; against the current
+>   harness they are correctly NON_COMPARABLE.
+> - **Ranking:** the README statement that the official baseline is pending
+>   still stands. This file does not change it, and the results below are not
+>   a ranked claim.
 
 ## Status: CODE25 R3-COMPLETE · OVERALL NOT RANKABLE (CSVRate pending)
 
